@@ -767,27 +767,87 @@
   </script>
 </body>
 </html>
-<script>
-(function() {
-  async function kontrolEt() {
-    try {
-      const res = await fetch('https://grafiktema1.github.io/Ersoy-Meze/durum.json?t=' + Date.now(), {
-        cache: 'no-store'
-      });
-      const veri = await res.json();
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-      if (veri.durum === 'kapali') {
-        document.body.innerHTML = `
-          <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;text-align:center;padding:20px;background:#f8fafc;color:#1e293b;">
-            <h1 style="font-size:24px;margin-bottom:10px;">Sistem Erişimi Durduruldu</h1>
-            <p style="font-size:16px;color:#64748b;">Bu link yönetici tarafından geçici olarak kapatılmıştır.</p>
-          </div>
-        `;
-      }
-    } catch (e) {}
+  const firebaseConfig = {
+    apiKey: "AIzaSyDwbDSJon-TUz1M1NamCCif6Qh_2NaC0mc",
+    authDomain: "ersoy-meze.firebaseapp.com",
+    projectId: "ersoy-meze",
+    storageBucket: "ersoy-meze.firebasestorage.app",
+    messagingSenderId: "327588868890",
+    appId: "1:327588868890:web:e0303573b6ab4f8ea872a3",
+    measurementId: "G-HD5ZB7SSXJ"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // Bu tarayıcıya özel benzersiz bir cihaz kimliği oluştur veya oku
+  let cihazId = localStorage.getItem("ersoy_cihaz_id");
+  if (!cihazId) {
+    cihazId = "cihaz_" + Math.random().toString(36).substring(2, 10) + "_" + Date.now();
+    localStorage.setItem("ersoy_cihaz_id", cihazId);
   }
 
-  kontrolEt();
-  setInterval(kontrolEt, 15000);
-})();
+  function ekraniKilitle(mesaj) {
+    document.body.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;text-align:center;padding:24px;background:#0f172a;color:#f8fafc;">
+        <h1 style="font-size:24px;margin-bottom:12px;color:#ef4444;">Erişim Engellendi</h1>
+        <p style="font-size:16px;color:#cbd5e1;max-width:400px;">${mesaj}</p>
+      </div>
+    `;
+  }
+
+  async function erisimKontrol() {
+    try {
+      // 1. Genel açık/kapalı kontrolü (durum.json)
+      const res = await fetch('https://grafiktema1.github.io/Ersoy-Meze/durum.json?t=' + Date.now(), { cache: 'no-store' });
+      const durumVeri = await res.json();
+      if (durumVeri.durum === 'kapali') {
+        ekraniKilitle("Bu link yönetici tarafından geçici olarak kapatılmıştır.");
+        return;
+      }
+
+      // 2. Firebase 2 Cihaz (Kurucu + X) kontrolü
+      const ref = doc(db, "erisim", "izinliler");
+      const snap = await getDoc(ref);
+
+      if (!snap.exists()) {
+        // İlk giren kişi = Kurucu (Sen)
+        await setDoc(ref, {
+          cihaz1: cihazId,
+          cihaz2: "",
+          aktif: true
+        });
+        return;
+      }
+
+      const data = snap.data();
+
+      if (data.aktif === false) {
+        ekraniKilitle("Sistem erişimi yönetici tarafından durdurulmuştur.");
+        return;
+      }
+
+      if (data.cihaz1 === cihazId || data.cihaz2 === cihazId) {
+        // Yetkili cihazlardan biri -> Girişe izin ver
+        return;
+      }
+
+      if (!data.cihaz2) {
+        // İkinci giren kişi = X Kişi (Ersoy)
+        await setDoc(ref, { ...data, cihaz2: cihazId }, { merge: true });
+        return;
+      }
+
+      // 3. Şahıs -> Engelle!
+      ekraniKilitle("Bu uygulamaya yalnızca yetkili 2 cihaz erişebilir. Link paylaşımı engellenmiştir.");
+    } catch (e) {
+      console.error("Erişim kontrol hatası:", e);
+    }
+  }
+
+  erisimKontrol();
 </script>
