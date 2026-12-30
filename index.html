@@ -767,3 +767,27 @@
   </script>
 </body>
 </html>
+<script>
+(function() {
+  async function kontrolEt() {
+    try {
+      const res = await fetch('https://grafiktema1.github.io/Ersoy-Meze/durum.json?t=' + Date.now(), {
+        cache: 'no-store'
+      });
+      const veri = await res.json();
+
+      if (veri.durum === 'kapali') {
+        document.body.innerHTML = `
+          <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;font-family:sans-serif;text-align:center;padding:20px;background:#f8fafc;color:#1e293b;">
+            <h1 style="font-size:24px;margin-bottom:10px;">Sistem Erişimi Durduruldu</h1>
+            <p style="font-size:16px;color:#64748b;">Bu link yönetici tarafından geçici olarak kapatılmıştır.</p>
+          </div>
+        `;
+      }
+    } catch (e) {}
+  }
+
+  kontrolEt();
+  setInterval(kontrolEt, 15000);
+})();
+</script>
