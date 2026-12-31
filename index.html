@@ -314,6 +314,12 @@
         </div>
       </div>
 
+      <!-- Z Raporu / Gün Sonu Özet Fişi Butonu -->
+      <button type="button" onclick="openZReport()" class="w-full mb-4 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-extrabold text-sm shadow-sm transition flex items-center justify-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+        Gün Sonu Özet Fişi (Z Raporu) Yazdır
+      </button>
+
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 mb-4">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Ödeme Kırılımı</h3>
@@ -416,6 +422,7 @@
     let selectedPayment = "Nakit";
     let pendingConfirmAction = null;
     let activeCustomerId = null;
+    let isViewingZReport = false;
 
     function saveState() {
       try {
@@ -507,7 +514,10 @@
 
       if (tabName === "satis") { renderCustomerDatalist(); updateSelectedCustomerPreview(); renderReturnSelect(); renderCatalog(); renderCart(); }
       if (tabName === "musteriler") renderCustomers();
-      if (tabName === "fis") renderReceipt();
+      if (tabName === "fis") {
+        if (isViewingZReport) renderZReportReceipt();
+        else renderReceipt();
+      }
       if (tabName === "stok") renderStock();
       if (tabName === "rapor") renderReport();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -943,6 +953,7 @@
 
       state.sales.unshift(sale);
       state.lastReceipt = sale;
+      isViewingZReport = false;
       saveState();
 
       cart = [];
@@ -954,21 +965,105 @@
       switchTab("fis");
     }
 
-    // ==================== FİŞ ====================
+    // ==================== FİŞ & Z RAPORU ====================
     function setReceiptWidth(w) {
       state.settings.width = w;
       saveState();
-      renderReceipt();
+      if (isViewingZReport) renderZReportReceipt();
+      else renderReceipt();
     }
 
     function updateSettings() {
       state.settings.shopName = document.getElementById("shopNameInput").value || "ERSOY MEZE";
       state.settings.footer = document.getElementById("shopFooterInput").value || "Afiyet olsun!";
       saveState();
-      renderReceipt();
+      if (isViewingZReport) renderZReportReceipt();
+      else renderReceipt();
+    }
+
+    function openZReport() {
+      isViewingZReport = true;
+      switchTab("fis");
+    }
+
+    function renderZReportReceipt() {
+      document.getElementById("shopNameInput").value = state.settings.shopName;
+      document.getElementById("shopFooterInput").value = state.settings.footer;
+
+      const is80 = state.settings.width === 80;
+      document.getElementById("widthBtn58").className = !is80
+        ? "py-2.5 rounded-xl text-sm font-bold border transition bg-[#0f172a] text-white border-[#0f172a]"
+        : "py-2.5 rounded-xl text-sm font-bold border transition bg-white text-slate-800 border-slate-200";
+      document.getElementById("widthBtn80").className = is80
+        ? "py-2.5 rounded-xl text-sm font-bold border transition bg-[#0f172a] text-white border-[#0f172a]"
+        : "py-2.5 rounded-xl text-sm font-bold border transition bg-white text-slate-800 border-slate-200";
+
+      const area = document.getElementById("receiptPrintArea");
+      area.className = `receipt-font ${is80 ? "print-80 max-w-[360px] text-sm" : "print-58 max-w-[290px] text-xs"} w-full bg-white text-black border border-dashed border-slate-400 rounded-md p-4 shadow-md leading-relaxed`;
+
+      document.getElementById("receiptNoLabel").textContent = "Z Raporu (Gün Sonu)";
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("tr-TR");
+      const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+      let total = 0, totalReturns = 0, nakit = 0, kart = 0, veresiye = 0;
+      const productSoldMap = {};
+      const productReturnMap = {};
+
+      state.sales.forEach(s => {
+        total += Number(s.total || 0);
+        totalReturns += Number(s.returnTotal || 0);
+        if (s.payment === "Nakit") nakit += s.total;
+        else if (s.payment === "Kart") kart += s.total;
+        else if (s.payment === "Veresiye") veresiye += s.total;
+        else if (s.payment === "Parçalı") {
+          nakit += Number(s.cashPaid || 0);
+          veresiye += Number(s.creditAmount || 0);
+        }
+        (s.items || []).forEach(i => {
+          productSoldMap[i.name] = (productSoldMap[i.name] || 0) + Number(i.qty || 0);
+        });
+        (s.returns || []).forEach(r => {
+          productReturnMap[r.name] = (productReturnMap[r.name] || 0) + Number(r.qty || 0);
+        });
+      });
+
+      const soldRows = Object.keys(productSoldMap).length > 0
+        ? Object.entries(productSoldMap).map(([name, qty]) => `<div class="flex justify-between"><span>${name}</span><span class="font-bold">${qty} ad</span></div>`).join("")
+        : `<div class="text-slate-500">Satış yok</div>`;
+
+      const retRows = Object.keys(productReturnMap).length > 0
+        ? `<div class="border-t border-dashed border-slate-700 my-2"></div>
+           <div class="font-bold text-[11px] mb-1">İADE / FİRE ADETLERİ</div>
+           ${Object.entries(productReturnMap).map(([name, qty]) => `<div class="flex justify-between"><span>${name}</span><span class="font-bold">${qty} ad</span></div>`).join("")}`
+        : "";
+
+      area.innerHTML = `
+        <div class="text-center font-extrabold text-base">${state.settings.shopName}</div>
+        <div class="text-center font-bold text-xs mt-0.5">*** GÜN SONU Z RAPORU ***</div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="flex justify-between"><span>Tarih:</span><span>${dateStr} ${timeStr}</span></div>
+        <div class="flex justify-between"><span>Toplam Fiş:</span><span>${state.sales.length} Adet</span></div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="font-bold text-[11px] mb-1">TAHSİLAT &amp; KASA ÖZETİ</div>
+        <div class="flex justify-between"><span>Nakit Tahsilat:</span><span>${formatTL(nakit)}</span></div>
+        <div class="flex justify-between"><span>Kart / IBAN:</span><span>${formatTL(kart)}</span></div>
+        <div class="flex justify-between"><span>Veresiye Satış:</span><span>${formatTL(veresiye)}</span></div>
+        <div class="flex justify-between"><span>İade / Fire:</span><span>-${formatTL(totalReturns)}</span></div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="flex justify-between font-extrabold text-sm"><span>NET TOPLAM CİRO</span><span>${formatTL(total)}</span></div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="font-bold text-[11px] mb-1">ÜRÜN BAZLI SATIŞ ADETLERİ</div>
+        ${soldRows}
+        ${retRows}
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="text-center text-[10px] mt-1">Bilgi Amaçlı Gün Sonu Raporudur</div>
+      `;
     }
 
     function renderReceipt(specificSale = null) {
+      isViewingZReport = false;
       const s = specificSale || state.lastReceipt || state.sales[0];
       document.getElementById("shopNameInput").value = state.settings.shopName;
       document.getElementById("shopFooterInput").value = state.settings.footer;
@@ -1162,13 +1257,19 @@
 
     function openSaleReceipt(id) {
       const s = state.sales.find(x => x.id === id);
-      if (s) { state.lastReceipt = s; saveState(); switchTab("fis"); }
+      if (s) {
+        state.lastReceipt = s;
+        isViewingZReport = false;
+        saveState();
+        switchTab("fis");
+      }
     }
 
     function confirmResetDay() {
       openConfirm("Günü Sıfırla", "Bugünkü tüm satış ve iade kayıtları silinecektir (müşteri bakiyeleri korunur). Onaylıyor musunuz?", () => {
         state.sales = [];
         state.lastReceipt = null;
+        isViewingZReport = false;
         saveState();
         renderReport();
         showToast("Gün sıfırlandı.");
