@@ -79,12 +79,15 @@
       </div>
 
       <div class="p-4 overflow-y-auto flex-1 space-y-4">
-        <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+        <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between gap-2">
           <div>
             <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Güncel Bakiye (Borç)</p>
             <p id="cmBalance" class="text-2xl font-black mt-1">0,00 ₺</p>
           </div>
-          <button type="button" onclick="deleteCurrentCustomer()" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 hover:bg-red-500/30">Müşteriyi Sil</button>
+          <div class="flex flex-col gap-1.5 shrink-0">
+            <button type="button" onclick="printCustomerStatement()" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white">Ekstre Yazdır</button>
+            <button type="button" onclick="deleteCurrentCustomer()" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 hover:bg-red-500/30">Müşteriyi Sil</button>
+          </div>
         </div>
 
         <div class="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-3.5">
@@ -446,6 +449,9 @@
     let pendingConfirmAction = null;
     let activeCustomerId = null;
     let isViewingZReport = false;
+    let receiptMode = "sale"; // "sale" | "z" | "statement" | "history"
+    let activeStatementCustomer = null;
+    let activeHistoryEntry = null;
 
     function saveState() {
       try {
@@ -551,13 +557,17 @@
 
       if (tabName === "satis") { updateSelectedCustomerPreview(); renderReturnSelect(); renderCatalog(); renderCart(); }
       if (tabName === "musteriler") renderCustomers();
-      if (tabName === "fis") {
-        if (isViewingZReport) renderZReportReceipt();
-        else renderReceipt();
-      }
+      if (tabName === "fis") renderActiveReceipt();
       if (tabName === "stok") renderStock();
       if (tabName === "rapor") renderReport();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderActiveReceipt() {
+      if (receiptMode === "z" || isViewingZReport) renderZReportReceipt();
+      else if (receiptMode === "statement" && activeStatementCustomer) renderStatementReceipt(activeStatementCustomer);
+      else if (receiptMode === "history" && activeHistoryEntry) renderHistoryReceipt(activeHistoryEntry.customer, activeHistoryEntry.item);
+      else renderReceipt();
     }
 
     // ==================== MÜŞTERİ / CARİ YÖNETİMİ ====================
@@ -686,7 +696,7 @@
       if (!c.history || c.history.length === 0) {
         histEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Henüz işlem geçmişi bulunmuyor.</p>`;
       } else {
-        histEl.innerHTML = c.history.map(h => {
+        histEl.innerHTML = c.history.map((h, idx) => {
           const isPay = h.type === "payment";
           const isSale = h.type === "sale";
           const badgeClass = isPay ? "bg-emerald-50 text-emerald-700" : (h.payment === "Veresiye" || h.payment === "Parçalı" || h.type === "opening" ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-700");
@@ -694,15 +704,18 @@
           const sign = isPay ? "-" : (isSale && h.payment !== "Veresiye" && h.payment !== "Parçalı" ? "" : "+");
           return `
             <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs">
-              <div class="flex items-center justify-between mb-1">
-                <div class="flex items-center gap-1.5">
+              <div class="flex items-center justify-between mb-1 gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="font-bold text-slate-500">${h.date} ${h.time}</span>
                   <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeClass}">${label}</span>
                 </div>
-                <span class="font-black ${isPay ? "text-emerald-600" : "text-slate-900"}">${sign}${formatTL(h.amount)}</span>
+                <span class="font-black ${isPay ? "text-emerald-600" : "text-slate-900"} shrink-0">${sign}${formatTL(h.amount)}</span>
               </div>
               <p class="text-slate-700 font-medium">${h.note}</p>
-              <p class="text-[11px] text-slate-500 mt-1">Eski: <strong>${formatTL(h.oldBalance)}</strong> → Güncel: <strong>${formatTL(h.newBalance)}</strong></p>
+              <div class="flex items-center justify-between mt-1.5 gap-2">
+                <p class="text-[11px] text-slate-500">Eski: <strong>${formatTL(h.oldBalance)}</strong> → Güncel: <strong>${formatTL(h.newBalance)}</strong></p>
+                <button type="button" onclick="printHistoryItem(${idx})" class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#0f172a] hover:bg-slate-800 text-white shrink-0">Yazdır</button>
+              </div>
             </div>
           `;
         }).join("");
@@ -718,6 +731,26 @@
       modal.classList.add("hidden");
       modal.classList.remove("flex");
       activeCustomerId = null;
+    }
+
+    function printCustomerStatement() {
+      const c = state.customers.find(x => x.id === activeCustomerId);
+      if (!c) return;
+      activeStatementCustomer = c;
+      receiptMode = "statement";
+      isViewingZReport = false;
+      closeCustomerModal();
+      switchTab("fis");
+    }
+
+    function printHistoryItem(idx) {
+      const c = state.customers.find(x => x.id === activeCustomerId);
+      if (!c || !c.history || !c.history[idx]) return;
+      activeHistoryEntry = { customer: c, item: c.history[idx] };
+      receiptMode = "history";
+      isViewingZReport = false;
+      closeCustomerModal();
+      switchTab("fis");
     }
 
     function takeCustomerPayment() {
@@ -1018,6 +1051,7 @@
 
       state.sales.unshift(sale);
       state.lastReceipt = sale;
+      receiptMode = "sale";
       isViewingZReport = false;
       saveState();
 
@@ -1030,28 +1064,8 @@
       switchTab("fis");
     }
 
-    // ==================== FİŞ & Z RAPORU ====================
-    function setReceiptWidth(w) {
-      state.settings.width = w;
-      saveState();
-      if (isViewingZReport) renderZReportReceipt();
-      else renderReceipt();
-    }
-
-    function updateSettings() {
-      state.settings.shopName = document.getElementById("shopNameInput").value || "ERSOY MEZE";
-      state.settings.footer = document.getElementById("shopFooterInput").value || "Afiyet olsun!";
-      saveState();
-      if (isViewingZReport) renderZReportReceipt();
-      else renderReceipt();
-    }
-
-    function openZReport() {
-      isViewingZReport = true;
-      switchTab("fis");
-    }
-
-    function renderZReportReceipt() {
+    // ==================== FİŞ, Z RAPORU & EKSTRE ====================
+    function syncReceiptControls() {
       document.getElementById("shopNameInput").value = state.settings.shopName;
       document.getElementById("shopFooterInput").value = state.settings.footer;
 
@@ -1065,7 +1079,100 @@
 
       const area = document.getElementById("receiptPrintArea");
       area.className = `receipt-font ${is80 ? "print-80 max-w-[360px] text-sm" : "print-58 max-w-[290px] text-xs"} w-full bg-white text-black border border-dashed border-slate-400 rounded-md p-4 shadow-md leading-relaxed`;
+      return area;
+    }
 
+    function setReceiptWidth(w) {
+      state.settings.width = w;
+      saveState();
+      renderActiveReceipt();
+    }
+
+    function updateSettings() {
+      state.settings.shopName = document.getElementById("shopNameInput").value || "ERSOY MEZE";
+      state.settings.footer = document.getElementById("shopFooterInput").value || "Afiyet olsun!";
+      saveState();
+      renderActiveReceipt();
+    }
+
+    function openZReport() {
+      receiptMode = "z";
+      isViewingZReport = true;
+      switchTab("fis");
+    }
+
+    function renderStatementReceipt(c) {
+      const area = syncReceiptControls();
+      document.getElementById("receiptNoLabel").textContent = `Ekstre: ${c.name}`;
+      const now = new Date();
+      const dateStr = now.toLocaleDateString("tr-TR");
+      const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+      const rows = (c.history && c.history.length > 0)
+        ? c.history.map(h => {
+            const isPay = h.type === "payment";
+            const label = isPay ? "Tahsilat" : (h.type === "opening" ? "Açılış" : h.payment);
+            const sign = isPay ? "-" : (h.type === "sale" && h.payment !== "Veresiye" && h.payment !== "Parçalı" ? "" : "+");
+            return `
+              <div class="my-1.5">
+                <div class="flex justify-between font-bold text-[11px]">
+                  <span>${h.date} ${h.time} (${label})</span>
+                  <span>${sign}${formatTL(h.amount)}</span>
+                </div>
+                <div class="text-[10px]">${h.note}</div>
+                <div class="text-[10px]">Eski: ${formatTL(h.oldBalance)} -> Yeni: ${formatTL(h.newBalance)}</div>
+              </div>
+            `;
+          }).join("")
+        : `<div class="text-center py-2 text-slate-500">Hareket bulunmuyor.</div>`;
+
+      area.innerHTML = `
+        <div class="text-center font-extrabold text-base">${state.settings.shopName}</div>
+        <div class="text-center font-bold text-xs mt-0.5">*** CARİ HESAP EKSTRESİ ***</div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="flex justify-between"><span>Tarih:</span><span>${dateStr} ${timeStr}</span></div>
+        <div class="flex justify-between"><span>Müşteri:</span><span class="font-bold text-right">${c.name}</span></div>
+        ${c.phone ? `<div class="flex justify-between"><span>Tel:</span><span>${c.phone}</span></div>` : ""}
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="flex justify-between font-extrabold text-sm"><span>GÜNCEL BORÇ</span><span>${formatTL(c.balance)}</span></div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="font-bold text-[11px] mb-1">HESAP HAREKETLERİ</div>
+        ${rows}
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="text-center font-semibold mt-2">${state.settings.footer}</div>
+        <div class="text-center text-[10px] mt-1">Bilgi Fişidir - Mali Değeri Yoktur</div>
+      `;
+    }
+
+    function renderHistoryReceipt(c, h) {
+      const area = syncReceiptControls();
+      const isPay = h.type === "payment";
+      const label = isPay ? "Tahsilat" : (h.type === "opening" ? "Açılış" : h.payment);
+      const sign = isPay ? "-" : (h.type === "sale" && h.payment !== "Veresiye" && h.payment !== "Parçalı" ? "" : "+");
+      document.getElementById("receiptNoLabel").textContent = `${c.name} - ${label}`;
+
+      area.innerHTML = `
+        <div class="text-center font-extrabold text-base">${state.settings.shopName}</div>
+        <div class="text-center font-bold text-xs mt-0.5">*** İŞLEM BİLGİ FİŞİ ***</div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="flex justify-between"><span>Tarih:</span><span>${h.date} ${h.time}</span></div>
+        <div class="flex justify-between"><span>Müşteri:</span><span class="font-bold text-right">${c.name}</span></div>
+        <div class="flex justify-between"><span>İşlem:</span><span>${label}</span></div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="text-[11px] my-1">${h.note}</div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="flex justify-between font-extrabold text-sm"><span>TUTAR</span><span>${sign}${formatTL(h.amount)}</span></div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="flex justify-between text-[11px]"><span>Eski Bakiye:</span><span>${formatTL(h.oldBalance)}</span></div>
+        <div class="flex justify-between font-bold text-[11px]"><span>Güncel Bakiye:</span><span>${formatTL(h.newBalance)}</span></div>
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="text-center font-semibold mt-2">${state.settings.footer}</div>
+        <div class="text-center text-[10px] mt-1">Bilgi Fişidir - Mali Değeri Yoktur</div>
+      `;
+    }
+
+    function renderZReportReceipt() {
+      const area = syncReceiptControls();
       document.getElementById("receiptNoLabel").textContent = "Z Raporu (Gün Sonu)";
 
       const now = new Date();
@@ -1128,21 +1235,10 @@
     }
 
     function renderReceipt(specificSale = null) {
+      receiptMode = "sale";
       isViewingZReport = false;
       const s = specificSale || state.lastReceipt || state.sales[0];
-      document.getElementById("shopNameInput").value = state.settings.shopName;
-      document.getElementById("shopFooterInput").value = state.settings.footer;
-
-      const is80 = state.settings.width === 80;
-      document.getElementById("widthBtn58").className = !is80
-        ? "py-2.5 rounded-xl text-sm font-bold border transition bg-[#0f172a] text-white border-[#0f172a]"
-        : "py-2.5 rounded-xl text-sm font-bold border transition bg-white text-slate-800 border-slate-200";
-      document.getElementById("widthBtn80").className = is80
-        ? "py-2.5 rounded-xl text-sm font-bold border transition bg-[#0f172a] text-white border-[#0f172a]"
-        : "py-2.5 rounded-xl text-sm font-bold border transition bg-white text-slate-800 border-slate-200";
-
-      const area = document.getElementById("receiptPrintArea");
-      area.className = `receipt-font ${is80 ? "print-80 max-w-[360px] text-sm" : "print-58 max-w-[290px] text-xs"} w-full bg-white text-black border border-dashed border-slate-400 rounded-md p-4 shadow-md leading-relaxed`;
+      const area = syncReceiptControls();
 
       if (!s) {
         document.getElementById("receiptNoLabel").textContent = "Fiş Yok";
@@ -1355,6 +1451,7 @@
       const s = state.sales.find(x => x.id === id);
       if (s) {
         state.lastReceipt = s;
+        receiptMode = "sale";
         isViewingZReport = false;
         saveState();
         switchTab("fis");
@@ -1365,6 +1462,7 @@
       openConfirm("Günü Sıfırla", "Bugünkü tüm satış ve iade kayıtları silinecektir (müşteri bakiyeleri korunur). Onaylıyor musunuz?", () => {
         state.sales = [];
         state.lastReceipt = null;
+        receiptMode = "sale";
         isViewingZReport = false;
         saveState();
         renderReport();
