@@ -3,7 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <!-- iOS Safari ve Android Chrome "Ana Ekrana Ekle" Tam Ekran Ayarları -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Meze Plasiyer" />
@@ -30,7 +29,6 @@
       padding-bottom: env(safe-area-inset-bottom);
     }
 
-    /* Termal Yazıcı & PDF Çıktısı */
     @media print {
       body {
         background: #ffffff !important;
@@ -47,12 +45,8 @@
         padding: 8px !important;
         width: 100% !important;
       }
-      .print-58 {
-        max-width: 58mm !important;
-      }
-      .print-80 {
-        max-width: 80mm !important;
-      }
+      .print-58 { max-width: 58mm !important; }
+      .print-80 { max-width: 80mm !important; }
     }
   </style>
 </head>
@@ -61,7 +55,7 @@
   <!-- Bildirim Kutusu (Toast) -->
   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white text-xs font-bold px-5 py-3 rounded-full shadow-xl transition-all duration-200 no-print"></div>
 
-  <!-- Özel Onay Penceresi (confirm() yerine) -->
+  <!-- Özel Onay Penceresi -->
   <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
       <h3 class="text-base font-extrabold text-slate-900" id="confirmTitle">Emin misiniz?</h3>
@@ -73,22 +67,68 @@
     </div>
   </div>
 
+  <!-- Müşteri Detay & Tahsilat Modalı -->
+  <div id="customerModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4 no-print">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200">
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 id="cmName" class="text-base font-extrabold text-slate-900">Müşteri</h3>
+          <p id="cmPhone" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeCustomerModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold hover:bg-slate-200">✕</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 space-y-4">
+        <div class="bg-slate-900 text-white rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Güncel Bakiye (Borç)</p>
+            <p id="cmBalance" class="text-2xl font-black mt-1">0,00 ₺</p>
+          </div>
+          <button type="button" onclick="deleteCurrentCustomer()" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-red-500/20 text-red-300 hover:bg-red-500/30">Müşteriyi Sil</button>
+        </div>
+
+        <!-- Ödeme / Tahsilat Al -->
+        <div class="bg-emerald-50/70 border border-emerald-100 rounded-2xl p-3.5">
+          <label class="block text-[11px] font-bold text-emerald-800 uppercase tracking-wider mb-2">Ödeme / Tahsilat Al (Bakiyeden Düş)</label>
+          <div class="flex gap-2">
+            <input type="number" id="cmPayAmount" min="1" step="0.01" placeholder="Tutar (₺)" class="flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            <button type="button" onclick="takeCustomerPayment()" class="px-4 py-2 rounded-xl bg-[#10b981] hover:bg-emerald-600 text-white text-sm font-extrabold">Tahsil Et</button>
+          </div>
+        </div>
+
+        <!-- Hesap Hareketleri -->
+        <div>
+          <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-2">Alışveriş &amp; Ödeme Geçmişi</h4>
+          <div id="cmHistory" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Ana İçerik -->
   <main class="max-w-2xl mx-auto px-3.5 pt-4 pb-6">
 
     <!-- ==================== SEKME 1: SATIŞ ==================== -->
     <section id="tab-satis" class="tab-content block">
-      <!-- Üst Kart: Müşteri ve Ödeme Türü -->
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 mb-4">
         <label for="customerInput" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-          Müşteri / İşletme Adı (İsteğe Bağlı)
+          Müşteri / İşletme Seç veya Yaz
         </label>
         <input
           type="text"
           id="customerInput"
-          placeholder="Örn: Yıldız Büfe / Ahmet Bey"
+          list="customerDatalist"
+          oninput="updateSelectedCustomerPreview()"
+          placeholder="Örn: Esen Tekel / Yıldız Büfe"
           class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition"
         />
+        <datalist id="customerDatalist"></datalist>
+
+        <!-- Seçili Müşteri Bakiye Bilgisi -->
+        <div id="selectedCustInfo" class="hidden mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs">
+          <span class="font-bold text-amber-800">Mevcut Bakiye (Eski):</span>
+          <span id="selectedCustBalance" class="font-black text-amber-900">0,00 ₺</span>
+        </div>
 
         <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-3.5 mb-1.5">
           Ödeme Türü
@@ -100,16 +140,13 @@
         </div>
       </div>
 
-      <!-- Katalog Başlığı -->
       <div class="flex items-center justify-between px-1 mb-2.5">
         <h2 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">Meze Kataloğu (Dokun &amp; Ekle)</h2>
         <span class="text-xs font-medium text-slate-500">Kalan Stok</span>
       </div>
 
-      <!-- 2 Sütunlu Meze Kartları Grid -->
       <div id="catalogGrid" class="grid grid-cols-2 gap-2.5 mb-5"></div>
 
-      <!-- Sepet Kartı -->
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4">
         <div class="flex items-center justify-between mb-3">
           <div class="flex items-center gap-2">
@@ -144,7 +181,31 @@
       </div>
     </section>
 
-    <!-- ==================== SEKME 2: FİŞ ==================== -->
+    <!-- ==================== SEKME 2: MÜŞTERİLER ==================== -->
+    <section id="tab-musteriler" class="tab-content hidden">
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 mb-4">
+        <h2 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-3">Yeni Müşteri / Cari Ekle</h2>
+        <div class="space-y-2.5">
+          <input type="text" id="newCustName" placeholder="İşletme / Müşteri Adı (Örn: Esen Tekel)" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <input type="tel" id="newCustPhone" placeholder="Telefon (İsteğe bağlı)" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <input type="number" id="newCustBalance" placeholder="Açılış Borcu (₺)" value="0" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <button type="button" onclick="addCustomer()" class="w-full py-3 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-white font-bold text-sm transition">
+            + Müşteri Ekle
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between px-1 mb-2.5">
+        <h2 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">Kayıtlı Müşteriler</h2>
+        <span id="totalReceivable" class="text-xs font-extrabold text-red-600">Toplam Alacak: 0,00 ₺</span>
+      </div>
+
+      <div id="customersList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== SEKME 3: FİŞ ==================== -->
     <section id="tab-fis" class="tab-content hidden">
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 mb-4 no-print">
         <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Kağıt Genişliği</label>
@@ -169,7 +230,6 @@
         <span id="receiptNoLabel" class="text-xs font-semibold text-slate-500">Fiş #---</span>
       </div>
 
-      <!-- Fiş Kutusu -->
       <div class="flex justify-center mb-4">
         <div id="receiptPrintArea" class="receipt-font print-58 w-full max-w-[290px] bg-white text-black border border-dashed border-slate-400 rounded-md p-4 shadow-md text-xs leading-relaxed"></div>
       </div>
@@ -182,9 +242,8 @@
       </div>
     </section>
 
-    <!-- ==================== SEKME 3: STOK ==================== -->
+    <!-- ==================== SEKME 4: STOK ==================== -->
     <section id="tab-stok" class="tab-content hidden">
-      <!-- Yeni Meze Ekleme Kartı -->
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 mb-4">
         <h2 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-3">Yeni Meze Ekle</h2>
         <div class="space-y-3">
@@ -214,9 +273,8 @@
       <div id="stockList" class="space-y-2.5"></div>
     </section>
 
-    <!-- ==================== SEKME 4: RAPOR ==================== -->
+    <!-- ==================== SEKME 5: RAPOR ==================== -->
     <section id="tab-rapor" class="tab-content hidden">
-      <!-- KPI Kartları -->
       <div class="grid grid-cols-2 gap-3 mb-4">
         <div class="bg-[#0f172a] text-white rounded-2xl p-4 shadow-sm">
           <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Toplam Ciro</p>
@@ -228,7 +286,6 @@
         </div>
       </div>
 
-      <!-- Ödeme Kırılımı -->
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 mb-4">
         <h3 class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-3">Ödeme Kırılımı</h3>
         <div class="grid grid-cols-3 gap-2">
@@ -247,7 +304,6 @@
         </div>
       </div>
 
-      <!-- Bugünkü Satışlar -->
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4">
         <div class="flex items-center justify-between mb-3">
           <h3 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide">Bugünkü Satışlar</h3>
@@ -259,22 +315,26 @@
 
   </main>
 
-  <!-- SABİT ALT MENÜ -->
+  <!-- SABİT ALT MENÜ (5 Sekme) -->
   <nav class="bottom-nav fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 no-print">
-    <div class="max-w-2xl mx-auto grid grid-cols-4 h-16">
-      <button type="button" data-tab="satis" onclick="switchTab('satis')" class="nav-btn flex flex-col items-center justify-center gap-1 text-xs font-bold text-[#10b981] border-t-2 border-[#10b981]">
+    <div class="max-w-2xl mx-auto grid grid-cols-5 h-16">
+      <button type="button" data-tab="satis" onclick="switchTab('satis')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-[#10b981] border-t-2 border-[#10b981]">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 9m12-9l2 9M9 21a1 1 0 100-2 1 1 0 000 2zm10 0a1 1 0 100-2 1 1 0 000 2z"/></svg>
         <span>Satış</span>
       </button>
-      <button type="button" data-tab="fis" onclick="switchTab('fis')" class="nav-btn flex flex-col items-center justify-center gap-1 text-xs font-bold text-slate-500 border-t-2 border-transparent">
+      <button type="button" data-tab="musteriler" onclick="switchTab('musteriler')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-slate-500 border-t-2 border-transparent">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>Müşteriler</span>
+      </button>
+      <button type="button" data-tab="fis" onclick="switchTab('fis')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-slate-500 border-t-2 border-transparent">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
         <span>Fiş</span>
       </button>
-      <button type="button" data-tab="stok" onclick="switchTab('stok')" class="nav-btn flex flex-col items-center justify-center gap-1 text-xs font-bold text-slate-500 border-t-2 border-transparent">
+      <button type="button" data-tab="stok" onclick="switchTab('stok')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-slate-500 border-t-2 border-transparent">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
         <span>Stok</span>
       </button>
-      <button type="button" data-tab="rapor" onclick="switchTab('rapor')" class="nav-btn flex flex-col items-center justify-center gap-1 text-xs font-bold text-slate-500 border-t-2 border-transparent">
+      <button type="button" data-tab="rapor" onclick="switchTab('rapor')" class="nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-slate-500 border-t-2 border-transparent">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
         <span>Rapor</span>
       </button>
@@ -298,12 +358,17 @@
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.customers) parsed.customers = [];
+          return parsed;
+        }
       } catch (e) {
         console.error("Veri okuma hatası:", e);
       }
       return {
         products: initialProducts,
+        customers: [],
         sales: [],
         settings: {
           shopName: "ERSOY MEZE",
@@ -318,6 +383,7 @@
     let cart = [];
     let selectedPayment = "Nakit";
     let pendingConfirmAction = null;
+    let activeCustomerId = null;
 
     function saveState() {
       try {
@@ -364,7 +430,6 @@
       closeConfirm();
     });
 
-    // Ödeme Türü Seçimi
     document.querySelectorAll(".pay-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedPayment = btn.dataset.pay;
@@ -377,7 +442,6 @@
       });
     });
 
-    // Sekme Değiştirme
     function switchTab(tabName) {
       document.querySelectorAll(".tab-content").forEach(sec => sec.classList.add("hidden"));
       document.getElementById("tab-" + tabName).classList.remove("hidden");
@@ -385,23 +449,208 @@
       document.querySelectorAll(".nav-btn").forEach(btn => {
         const active = btn.dataset.tab === tabName;
         btn.className = active
-          ? "nav-btn flex flex-col items-center justify-center gap-1 text-xs font-bold text-[#10b981] border-t-2 border-[#10b981]"
-          : "nav-btn flex flex-col items-center justify-center gap-1 text-xs font-bold text-slate-500 border-t-2 border-transparent";
+          ? "nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-[#10b981] border-t-2 border-[#10b981]"
+          : "nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-slate-500 border-t-2 border-transparent";
       });
 
-      if (tabName === "satis") { renderCatalog(); renderCart(); }
+      if (tabName === "satis") { renderCustomerDatalist(); updateSelectedCustomerPreview(); renderCatalog(); renderCart(); }
+      if (tabName === "musteriler") renderCustomers();
       if (tabName === "fis") renderReceipt();
       if (tabName === "stok") renderStock();
       if (tabName === "rapor") renderReport();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    // ==================== MÜŞTERİ / CARİ YÖNETİMİ ====================
+    function renderCustomerDatalist() {
+      const dl = document.getElementById("customerDatalist");
+      dl.innerHTML = state.customers.map(c => `<option value="${c.name}"></option>`).join("");
+    }
+
+    function findCustomerByName(name) {
+      const clean = (name || "").trim().toLowerCase();
+      if (!clean) return null;
+      return state.customers.find(c => c.name.trim().toLowerCase() === clean) || null;
+    }
+
+    function updateSelectedCustomerPreview() {
+      const val = document.getElementById("customerInput").value;
+      const cust = findCustomerByName(val);
+      const box = document.getElementById("selectedCustInfo");
+      if (cust) {
+        box.classList.remove("hidden");
+        document.getElementById("selectedCustBalance").textContent = formatTL(cust.balance);
+      } else {
+        box.classList.add("hidden");
+      }
+    }
+
+    function addCustomer() {
+      const name = document.getElementById("newCustName").value.trim();
+      const phone = document.getElementById("newCustPhone").value.trim();
+      const balance = Number(document.getElementById("newCustBalance").value) || 0;
+
+      if (!name) {
+        showToast("Lütfen müşteri adını yazın.");
+        return;
+      }
+      if (findCustomerByName(name)) {
+        showToast("Bu isimde bir müşteri zaten var!");
+        return;
+      }
+
+      const now = new Date();
+      const history = [];
+      if (balance > 0) {
+        history.push({
+          type: "opening",
+          date: now.toLocaleDateString("tr-TR"),
+          time: now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+          note: "Açılış Bakiyesi",
+          amount: balance,
+          oldBalance: 0,
+          newBalance: balance
+        });
+      }
+
+      state.customers.unshift({
+        id: Date.now(),
+        name,
+        phone,
+        balance,
+        history
+      });
+      saveState();
+
+      document.getElementById("newCustName").value = "";
+      document.getElementById("newCustPhone").value = "";
+      document.getElementById("newCustBalance").value = "0";
+      renderCustomerDatalist();
+      renderCustomers();
+      showToast(`${name} müşterilere eklendi!`);
+    }
+
+    function renderCustomers() {
+      const list = document.getElementById("customersList");
+      const totalRec = state.customers.reduce((s, c) => s + Number(c.balance || 0), 0);
+      document.getElementById("totalReceivable").textContent = `Toplam Alacak: ${formatTL(totalRec)}`;
+
+      if (state.customers.length === 0) {
+        list.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-sm text-slate-400">Henüz kayıtlı müşteri yok. Yukarıdan <strong>Esen Tekel</strong> gibi müşterilerinizi ekleyebilirsiniz.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.customers.map(c => {
+        const hasDebt = Number(c.balance) > 0;
+        return `
+          <button type="button" onclick="openCustomerModal(${c.id})" class="w-full text-left bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 hover:border-slate-300 active:scale-[0.99] transition flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="font-extrabold text-sm text-slate-900 truncate">${c.name}</p>
+              <p class="text-xs text-slate-500 mt-0.5">${c.phone || "Telefon yok"} • ${(c.history || []).length} hareket</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-[10px] font-bold uppercase text-slate-400">Bakiye</p>
+              <p class="text-base font-black ${hasDebt ? "text-red-600" : "text-[#10b981]"}">${formatTL(c.balance)}</p>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function openCustomerModal(id) {
+      const c = state.customers.find(x => x.id === id);
+      if (!c) return;
+      activeCustomerId = id;
+      document.getElementById("cmName").textContent = c.name;
+      document.getElementById("cmPhone").textContent = c.phone || "Telefon kayıtlı değil";
+      document.getElementById("cmBalance").textContent = formatTL(c.balance);
+      document.getElementById("cmPayAmount").value = "";
+
+      const histEl = document.getElementById("cmHistory");
+      if (!c.history || c.history.length === 0) {
+        histEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Henüz işlem geçmişi bulunmuyor.</p>`;
+      } else {
+        histEl.innerHTML = c.history.map(h => {
+          const isPay = h.type === "payment";
+          const isSale = h.type === "sale";
+          const badgeClass = isPay ? "bg-emerald-50 text-emerald-700" : (h.payment === "Veresiye" || h.type === "opening" ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-700");
+          const label = isPay ? "Tahsilat" : (h.type === "opening" ? "Açılış" : h.payment);
+          const sign = isPay ? "-" : (isSale && h.payment !== "Veresiye" ? "" : "+");
+          return `
+            <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs">
+              <div class="flex items-center justify-between mb-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-slate-500">${h.date} ${h.time}</span>
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeClass}">${label}</span>
+                </div>
+                <span class="font-black ${isPay ? "text-emerald-600" : "text-slate-900"}">${sign}${formatTL(h.amount)}</span>
+              </div>
+              <p class="text-slate-700 font-medium">${h.note}</p>
+              <p class="text-[11px] text-slate-500 mt-1">Eski: <strong>${formatTL(h.oldBalance)}</strong> → Güncel: <strong>${formatTL(h.newBalance)}</strong></p>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const modal = document.getElementById("customerModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeCustomerModal() {
+      const modal = document.getElementById("customerModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      activeCustomerId = null;
+    }
+
+    function takeCustomerPayment() {
+      const c = state.customers.find(x => x.id === activeCustomerId);
+      if (!c) return;
+      const amt = Number(document.getElementById("cmPayAmount").value);
+      if (!amt || amt <= 0) {
+        showToast("Geçerli bir ödeme tutarı girin.");
+        return;
+      }
+      const oldBal = Number(c.balance || 0);
+      const newBal = Math.max(0, oldBal - amt);
+      c.balance = newBal;
+      if (!c.history) c.history = [];
+      const now = new Date();
+      c.history.unshift({
+        type: "payment",
+        date: now.toLocaleDateString("tr-TR"),
+        time: now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
+        note: "Ödeme / Tahsilat alındı",
+        amount: amt,
+        oldBalance: oldBal,
+        newBalance: newBal
+      });
+      saveState();
+      renderCustomers();
+      openCustomerModal(c.id);
+      showToast(`${formatTL(amt)} tahsil edildi!`);
+    }
+
+    function deleteCurrentCustomer() {
+      const c = state.customers.find(x => x.id === activeCustomerId);
+      if (!c) return;
+      openConfirm("Müşteriyi Sil", `"${c.name}" ve tüm cari geçmişi silinecek. Onaylıyor musunuz?`, () => {
+        state.customers = state.customers.filter(x => x.id !== c.id);
+        saveState();
+        closeCustomerModal();
+        renderCustomerDatalist();
+        renderCustomers();
+        showToast("Müşteri silindi.");
+      });
+    }
+
+    // ==================== SATIŞ & KATALOG ====================
     function getCartQty(productId) {
       const item = cart.find(i => i.id === productId);
       return item ? item.qty : 0;
     }
 
-    // Katalog Render
     function renderCatalog() {
       const grid = document.getElementById("catalogGrid");
       grid.innerHTML = "";
@@ -418,13 +667,8 @@
 
         let badgeClass = "bg-emerald-50 text-emerald-700";
         let badgeText = `Stok: ${remaining}`;
-        if (isLow) {
-          badgeClass = "bg-[#fef3c7] text-[#b45309]";
-          badgeText = `Azaldı: ${remaining}`;
-        } else if (isOut) {
-          badgeClass = "bg-red-50 text-red-600";
-          badgeText = "Tükendi";
-        }
+        if (isLow) { badgeClass = "bg-[#fef3c7] text-[#b45309]"; badgeText = `Azaldı: ${remaining}`; }
+        else if (isOut) { badgeClass = "bg-red-50 text-red-600"; badgeText = "Tükendi"; }
 
         const card = document.createElement("button");
         card.type = "button";
@@ -463,14 +707,9 @@
       const p = state.products.find(x => x.id === id);
       if (!item || !p) return;
       const next = item.qty + delta;
-      if (next <= 0) {
-        cart = cart.filter(i => i.id !== id);
-      } else if (next > p.stock) {
-        showToast("Stok limitine ulaşıldı!");
-        return;
-      } else {
-        item.qty = next;
-      }
+      if (next <= 0) cart = cart.filter(i => i.id !== id);
+      else if (next > p.stock) { showToast("Stok limitine ulaşıldı!"); return; }
+      else item.qty = next;
       renderCatalog();
       renderCart();
     }
@@ -490,8 +729,7 @@
     function renderCart() {
       const list = document.getElementById("cartList");
       const badge = document.getElementById("cartBadge");
-      const totalCount = cart.reduce((s, i) => s + i.qty, 0);
-      badge.textContent = totalCount;
+      badge.textContent = cart.reduce((s, i) => s + i.qty, 0);
 
       if (cart.length === 0) {
         list.innerHTML = `<p class="text-sm text-slate-400 text-center py-5">Sepete ürün eklemek için yukarıdaki mezelere dokunun.</p>`;
@@ -530,7 +768,8 @@
         return;
       }
 
-      const customer = document.getElementById("customerInput").value.trim() || "Perakende Müşteri";
+      const rawCustomer = document.getElementById("customerInput").value.trim();
+      const customerName = rawCustomer || "Perakende Müşteri";
       const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
       const itemCount = cart.reduce((s, i) => s + i.qty, 0);
 
@@ -540,15 +779,48 @@
       });
 
       const now = new Date();
+      const dateStr = now.toLocaleDateString("tr-TR");
+      const timeStr = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+
+      let oldBalance = null;
+      let newBalance = null;
+
+      // Kayıtlı müşteriyi bul veya Veresiye ise otomatik oluştur
+      let cust = findCustomerByName(rawCustomer);
+      if (!cust && rawCustomer && selectedPayment === "Veresiye") {
+        cust = { id: Date.now(), name: rawCustomer, phone: "", balance: 0, history: [] };
+        state.customers.unshift(cust);
+      }
+
+      if (cust) {
+        oldBalance = Number(cust.balance || 0);
+        newBalance = selectedPayment === "Veresiye" ? oldBalance + total : oldBalance;
+        cust.balance = newBalance;
+        if (!cust.history) cust.history = [];
+        const noteText = cart.map(i => `${i.qty}x ${i.name}`).join(", ");
+        cust.history.unshift({
+          type: "sale",
+          payment: selectedPayment,
+          date: dateStr,
+          time: timeStr,
+          note: noteText,
+          amount: total,
+          oldBalance,
+          newBalance
+        });
+      }
+
       const sale = {
         id: Math.floor(1000 + Math.random() * 9000),
-        date: now.toLocaleDateString("tr-TR"),
-        time: now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }),
-        customer,
+        date: dateStr,
+        time: timeStr,
+        customer: customerName,
         payment: selectedPayment,
         items: cart.map(i => ({ ...i })),
         total,
-        itemCount
+        itemCount,
+        oldBalance,
+        newBalance
       };
 
       state.sales.unshift(sale);
@@ -557,11 +829,12 @@
 
       cart = [];
       document.getElementById("customerInput").value = "";
-      showToast("Satış tamamlandı & stoktan düşüldü!");
+      updateSelectedCustomerPreview();
+      showToast("Satış tamamlandı & kaydedildi!");
       switchTab("fis");
     }
 
-    // Fiş Ekranı
+    // ==================== FİŞ ====================
     function setReceiptWidth(w) {
       state.settings.width = w;
       saveState();
@@ -608,6 +881,12 @@
         </div>
       `).join("");
 
+      const balanceBlock = (s.oldBalance !== null && s.oldBalance !== undefined) ? `
+        <div class="border-t border-dashed border-slate-700 my-2"></div>
+        <div class="flex justify-between text-[11px]"><span>Eski Bakiye:</span><span>${formatTL(s.oldBalance)}</span></div>
+        <div class="flex justify-between font-bold text-[11px]"><span>Güncel Bakiye:</span><span>${formatTL(s.newBalance)}</span></div>
+      ` : "";
+
       area.innerHTML = `
         <div class="text-center font-extrabold text-base">${state.settings.shopName}</div>
         <div class="text-center text-[11px] mb-2">Toptan &amp; Perakende Meze</div>
@@ -621,13 +900,14 @@
         ${rows}
         <div class="border-t border-dashed border-slate-700 my-2"></div>
         <div class="flex justify-between font-extrabold text-sm"><span>GENEL TOPLAM</span><span>${formatTL(s.total)}</span></div>
+        ${balanceBlock}
         <div class="border-t border-dashed border-slate-700 my-2"></div>
         <div class="text-center font-semibold mt-2">${state.settings.footer}</div>
         <div class="text-center text-[10px] mt-1">Bilgi Fişidir - Mali Değeri Yoktur</div>
       `;
     }
 
-    // Stok Yönetimi
+    // ==================== STOK ====================
     function renderStock() {
       const list = document.getElementById("stockList");
       list.innerHTML = state.products.map(p => `
@@ -673,29 +953,17 @@
 
     function updateProductPrice(id, val) {
       const p = state.products.find(x => x.id === id);
-      if (p) {
-        p.price = Math.max(1, Number(val) || 1);
-        saveState();
-        showToast("Fiyat güncellendi.");
-      }
+      if (p) { p.price = Math.max(1, Number(val) || 1); saveState(); showToast("Fiyat güncellendi."); }
     }
 
     function adjustStock(id, delta) {
       const p = state.products.find(x => x.id === id);
-      if (p) {
-        p.stock = Math.max(0, p.stock + delta);
-        saveState();
-        renderStock();
-      }
+      if (p) { p.stock = Math.max(0, p.stock + delta); saveState(); renderStock(); }
     }
 
     function setStock(id, val) {
       const p = state.products.find(x => x.id === id);
-      if (p) {
-        p.stock = Math.max(0, Number(val) || 0);
-        saveState();
-        renderStock();
-      }
+      if (p) { p.stock = Math.max(0, Number(val) || 0); saveState(); renderStock(); }
     }
 
     function confirmDeleteProduct(id, name) {
@@ -708,7 +976,7 @@
       });
     }
 
-    // Rapor Ekranı
+    // ==================== RAPOR ====================
     function renderReport() {
       const total = state.sales.reduce((s, x) => s + x.total, 0);
       const nakit = state.sales.filter(x => x.payment === "Nakit").reduce((s, x) => s + x.total, 0);
@@ -744,15 +1012,11 @@
 
     function openSaleReceipt(id) {
       const s = state.sales.find(x => x.id === id);
-      if (s) {
-        state.lastReceipt = s;
-        saveState();
-        switchTab("fis");
-      }
+      if (s) { state.lastReceipt = s; saveState(); switchTab("fis"); }
     }
 
     function confirmResetDay() {
-      openConfirm("Günü Sıfırla", "Bugünkü tüm satış kayıtları silinecektir. Onaylıyor musunuz?", () => {
+      openConfirm("Günü Sıfırla", "Bugünkü tüm satış kayıtları silinecektir (müşteri bakiyeleri korunur). Onaylıyor musunuz?", () => {
         state.sales = [];
         state.lastReceipt = null;
         saveState();
@@ -762,6 +1026,7 @@
     }
 
     // Başlangıç
+    renderCustomerDatalist();
     renderCatalog();
     renderCart();
   </script>
@@ -784,7 +1049,6 @@
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
 
-  // Bu tarayıcıya özel benzersiz bir cihaz kimliği oluştur veya oku
   let cihazId = localStorage.getItem("ersoy_cihaz_id");
   if (!cihazId) {
     cihazId = "cihaz_" + Math.random().toString(36).substring(2, 10) + "_" + Date.now();
@@ -802,7 +1066,6 @@
 
   async function erisimKontrol() {
     try {
-      // 1. Genel açık/kapalı kontrolü (durum.json)
       const res = await fetch('https://grafiktema1.github.io/Ersoy-Meze/durum.json?t=' + Date.now(), { cache: 'no-store' });
       const durumVeri = await res.json();
       if (durumVeri.durum === 'kapali') {
@@ -810,12 +1073,10 @@
         return;
       }
 
-      // 2. Firebase 2 Cihaz (Kurucu + X) kontrolü
       const ref = doc(db, "erisim", "izinliler");
       const snap = await getDoc(ref);
 
       if (!snap.exists()) {
-        // İlk giren kişi = Kurucu (Sen)
         await setDoc(ref, {
           cihaz1: cihazId,
           cihaz2: "",
@@ -832,17 +1093,14 @@
       }
 
       if (data.cihaz1 === cihazId || data.cihaz2 === cihazId) {
-        // Yetkili cihazlardan biri -> Girişe izin ver
         return;
       }
 
       if (!data.cihaz2) {
-        // İkinci giren kişi = X Kişi (Ersoy)
         await setDoc(ref, { ...data, cihaz2: cihazId }, { merge: true });
         return;
       }
 
-      // 3. Şahıs -> Engelle!
       ekraniKilitle("Bu uygulamaya yalnızca yetkili 2 cihaz erişebilir. Link paylaşımı engellenmiştir.");
     } catch (e) {
       console.error("Erişim kontrol hatası:", e);
