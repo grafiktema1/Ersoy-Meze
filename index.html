@@ -281,13 +281,17 @@
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="newPrice" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Fiyat (₺)</label>
+              <label for="newPrice" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Satış Fiyatı (₺)</label>
               <input type="number" id="newPrice" min="1" placeholder="120" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
             <div>
               <label for="newStock" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Başlangıç Stoku</label>
               <input type="number" id="newStock" min="0" placeholder="15" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
+          </div>
+          <div id="newCostWrap" class="hidden">
+            <label for="newCost" class="block text-[11px] font-bold text-emerald-700 uppercase tracking-wider mb-1">Birim Maliyet / Alış (₺) - Sadece Yönetici</label>
+            <input type="number" id="newCost" min="0" placeholder="Örn: 65" class="w-full rounded-xl border border-emerald-200 bg-emerald-50/50 px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
           </div>
           <button type="button" onclick="addProduct()" class="w-full py-3 rounded-xl bg-[#0f172a] hover:bg-slate-800 text-white font-bold text-sm transition">
             + Kataloğa Ekle
@@ -303,7 +307,7 @@
 
     <!-- ==================== SEKME 5: RAPOR ==================== -->
     <section id="tab-rapor" class="tab-content hidden">
-      <div class="grid grid-cols-2 gap-3 mb-4">
+      <div class="grid grid-cols-2 gap-3 mb-3">
         <div class="bg-[#0f172a] text-white rounded-2xl p-4 shadow-sm">
           <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Net Toplam Ciro</p>
           <p id="kpiTotal" class="text-2xl font-black mt-1.5">0,00 ₺</p>
@@ -312,6 +316,15 @@
           <p class="text-[11px] font-bold text-red-100 uppercase tracking-wider">Toplam İade / Fire</p>
           <p id="kpiReturns" class="text-2xl font-black mt-1.5">0,00 ₺</p>
         </div>
+      </div>
+
+      <!-- Sadece Yönetici: Toplam Net Kâr Kartı -->
+      <div id="adminProfitCard" class="hidden mb-4 bg-emerald-600 text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">Anlık Net Kâr (Sadece Yönetici)</p>
+          <p id="kpiProfit" class="text-2xl font-black mt-1">0,00 ₺</p>
+        </div>
+        <span id="kpiMarginBadge" class="text-xs font-extrabold px-3 py-1.5 rounded-full bg-white/20 text-white">%0</span>
       </div>
 
       <!-- Z Raporu / Gün Sonu Özet Fişi Butonu -->
@@ -380,16 +393,17 @@
 
   <script>
     const STORAGE_KEY = "meze_plasiyer_v1";
+    window.IS_ADMIN = false;
 
     const initialProducts = [
-      { id: 1, name: "Haydari", price: 95, stock: 19 },
-      { id: 2, name: "Atom", price: 110, stock: 12 },
-      { id: 3, name: "Arnavut Ciğeri", price: 220, stock: 6 },
-      { id: 4, name: "Humus", price: 100, stock: 16 },
-      { id: 5, name: "Acılı Ezme", price: 85, stock: 23 },
-      { id: 6, name: "Şakşuka", price: 95, stock: 2 },
-      { id: 7, name: "Rus Salatası", price: 90, stock: 10 },
-      { id: 8, name: "Girit Ezmesi", price: 125, stock: 9 }
+      { id: 1, name: "Haydari", price: 95, cost: 50, stock: 19 },
+      { id: 2, name: "Atom", price: 110, cost: 60, stock: 12 },
+      { id: 3, name: "Arnavut Ciğeri", price: 220, cost: 130, stock: 6 },
+      { id: 4, name: "Humus", price: 100, cost: 55, stock: 16 },
+      { id: 5, name: "Acılı Ezme", price: 85, cost: 45, stock: 23 },
+      { id: 6, name: "Şakşuka", price: 95, cost: 50, stock: 2 },
+      { id: 7, name: "Rus Salatası", price: 90, cost: 48, stock: 10 },
+      { id: 8, name: "Girit Ezmesi", price: 125, cost: 70, stock: 9 }
     ];
 
     function loadState() {
@@ -398,6 +412,11 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (!parsed.customers) parsed.customers = [];
+          if (parsed.products) {
+            parsed.products.forEach(p => {
+              if (p.cost === undefined) p.cost = 0;
+            });
+          }
           return parsed;
         }
       } catch (e) {
@@ -445,6 +464,20 @@
       el.classList.remove("hidden");
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2300);
+    }
+
+    function applyAdminUI() {
+      const newCostWrap = document.getElementById("newCostWrap");
+      const profitCard = document.getElementById("adminProfitCard");
+      if (window.IS_ADMIN) {
+        if (newCostWrap) newCostWrap.classList.remove("hidden");
+        if (profitCard) profitCard.classList.remove("hidden");
+      } else {
+        if (newCostWrap) newCostWrap.classList.add("hidden");
+        if (profitCard) profitCard.classList.add("hidden");
+      }
+      renderStock();
+      renderReport();
     }
 
     function openConfirm(title, message, onConfirm) {
@@ -692,7 +725,7 @@
       });
     }
 
-    // ==================== İADE / FİRE SEÇİMİ (AYRI TAKİP) ====================
+    // ==================== İADE / FİRE SEÇİMİ ====================
     function renderReturnSelect() {
       const sel = document.getElementById("returnProductSelect");
       if (!sel) return;
@@ -708,7 +741,7 @@
 
       const existing = returnsCart.find(r => r.id === p.id);
       if (existing) existing.qty += qty;
-      else returnsCart.push({ id: p.id, name: p.name, price: p.price, qty });
+      else returnsCart.push({ id: p.id, name: p.name, price: p.price, cost: Number(p.cost || 0), qty });
 
       qtyInput.value = 1;
       renderCart();
@@ -774,7 +807,7 @@
       if (getCartQty(id) >= p.stock) { showToast(`${p.name} için stok yetersiz!`); return; }
       const existing = cart.find(i => i.id === id);
       if (existing) existing.qty += 1;
-      else cart.push({ id: p.id, name: p.name, price: p.price, qty: 1 });
+      else cart.push({ id: p.id, name: p.name, price: p.price, cost: Number(p.cost || 0), qty: 1 });
       renderCatalog();
       renderCart();
     }
@@ -873,8 +906,10 @@
       const rawCustomer = document.getElementById("customerInput").value.trim();
       const customerName = rawCustomer || "Perakende Müşteri";
       const subTotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const totalCost = cart.reduce((s, i) => s + (Number(i.cost || 0) * i.qty), 0);
       const returnTotal = returnsCart.reduce((s, r) => s + r.price * r.qty, 0);
       const total = subTotal - returnTotal;
+      const profit = total - totalCost;
       const itemCount = cart.reduce((s, i) => s + i.qty, 0);
 
       let cashPaid = 0;
@@ -908,13 +943,9 @@
 
       if (cust) {
         oldBalance = Number(cust.balance || 0);
-        if (selectedPayment === "Veresiye") {
-          newBalance = oldBalance + total;
-        } else if (selectedPayment === "Parçalı") {
-          newBalance = oldBalance + creditAmount;
-        } else {
-          newBalance = oldBalance;
-        }
+        if (selectedPayment === "Veresiye") newBalance = oldBalance + total;
+        else if (selectedPayment === "Parçalı") newBalance = oldBalance + creditAmount;
+        else newBalance = oldBalance;
         cust.balance = newBalance;
         if (!cust.history) cust.history = [];
         const parts = [];
@@ -946,6 +977,8 @@
         subTotal,
         returnTotal,
         total,
+        totalCost,
+        profit,
         itemCount,
         oldBalance,
         newBalance
@@ -1150,17 +1183,22 @@
             <span class="font-extrabold text-sm text-slate-900">${p.name}</span>
             <button type="button" onclick="confirmDeleteProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100">Sil</button>
           </div>
-          <div class="grid grid-cols-2 gap-3 items-end">
+          <div class="grid ${window.IS_ADMIN ? "grid-cols-3" : "grid-cols-2"} gap-2 items-end">
             <div>
               <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fiyat (₺)</label>
-              <input type="number" min="1" value="${p.price}" onchange="updateProductPrice(${p.id}, this.value)" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              <input type="number" min="1" value="${p.price}" onchange="updateProductPrice(${p.id}, this.value)" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
+            ${window.IS_ADMIN ? `
             <div>
-              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Stok Adedi</label>
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="adjustStock(${p.id}, -1)" class="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 font-extrabold text-slate-800">-</button>
+              <label class="block text-[10px] font-bold text-emerald-700 uppercase mb-1">Maliyet (₺)</label>
+              <input type="number" min="0" value="${Number(p.cost || 0)}" onchange="updateProductCost(${p.id}, this.value)" class="w-full rounded-xl border border-emerald-200 bg-emerald-50/50 px-2.5 py-2 text-sm font-bold text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>` : ""}
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Stok</label>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="adjustStock(${p.id}, -1)" class="w-8 h-9 rounded-xl border border-slate-200 bg-slate-50 font-extrabold text-slate-800">-</button>
                 <input type="number" min="0" value="${p.stock}" onchange="setStock(${p.id}, this.value)" class="w-full text-center rounded-xl border border-slate-200 bg-white py-2 text-sm font-extrabold" />
-                <button type="button" onclick="adjustStock(${p.id}, 1)" class="w-9 h-9 rounded-xl bg-[#0f172a] text-white font-extrabold">+</button>
+                <button type="button" onclick="adjustStock(${p.id}, 1)" class="w-8 h-9 rounded-xl bg-[#0f172a] text-white font-extrabold">+</button>
               </div>
             </div>
           </div>
@@ -1172,12 +1210,14 @@
       const name = document.getElementById("newName").value.trim();
       const price = Number(document.getElementById("newPrice").value);
       const stock = Number(document.getElementById("newStock").value);
+      const cost = window.IS_ADMIN ? Math.max(0, Number(document.getElementById("newCost").value) || 0) : 0;
       if (!name || price <= 0 || stock < 0) { showToast("Lütfen geçerli ad, fiyat ve stok girin."); return; }
-      state.products.push({ id: Date.now(), name, price, stock });
+      state.products.push({ id: Date.now(), name, price, cost, stock });
       saveState();
       document.getElementById("newName").value = "";
       document.getElementById("newPrice").value = "";
       document.getElementById("newStock").value = "";
+      if (document.getElementById("newCost")) document.getElementById("newCost").value = "";
       renderStock();
       showToast(`${name} kataloğa eklendi!`);
     }
@@ -1185,6 +1225,11 @@
     function updateProductPrice(id, val) {
       const p = state.products.find(x => x.id === id);
       if (p) { p.price = Math.max(1, Number(val) || 1); saveState(); showToast("Fiyat güncellendi."); }
+    }
+
+    function updateProductCost(id, val) {
+      const p = state.products.find(x => x.id === id);
+      if (p) { p.cost = Math.max(0, Number(val) || 0); saveState(); showToast("Maliyet güncellendi."); }
     }
 
     function adjustStock(id, delta) {
@@ -1209,13 +1254,22 @@
     }
 
     // ==================== RAPOR ====================
-    function renderReport() {
-      const total = state.sales.reduce((s, x) => s + x.total, 0);
-      const totalReturns = state.sales.reduce((s, x) => s + Number(x.returnTotal || 0), 0);
+    function calcSaleProfit(s) {
+      if (typeof s.profit === "number") return s.profit;
+      const cost = (s.items || []).reduce((sum, i) => {
+        const prod = state.products.find(p => p.id === i.id);
+        const unitCost = Number(i.cost !== undefined ? i.cost : (prod ? prod.cost : 0));
+        return sum + (unitCost * Number(i.qty || 0));
+      }, 0);
+      return Number(s.total || 0) - cost;
+    }
 
-      let nakit = 0;
-      let kart = 0;
-      let veresiye = 0;
+    function renderReport() {
+      const total = state.sales.reduce((s, x) => s + Number(x.total || 0), 0);
+      const totalReturns = state.sales.reduce((s, x) => s + Number(x.returnTotal || 0), 0);
+      const totalProfit = state.sales.reduce((s, x) => s + calcSaleProfit(x), 0);
+
+      let nakit = 0, kart = 0, veresiye = 0;
       state.sales.forEach(x => {
         if (x.payment === "Nakit") nakit += x.total;
         else if (x.payment === "Kart") kart += x.total;
@@ -1233,26 +1287,36 @@
       document.getElementById("payKart").textContent = formatTL(kart);
       document.getElementById("payVeresiye").textContent = formatTL(veresiye);
 
+      if (window.IS_ADMIN) {
+        const margin = total > 0 ? Math.round((totalProfit / total) * 100) : 0;
+        document.getElementById("kpiProfit").textContent = formatTL(totalProfit);
+        document.getElementById("kpiMarginBadge").textContent = `%${margin} Marj`;
+      }
+
       const list = document.getElementById("salesList");
       if (state.sales.length === 0) {
         list.innerHTML = `<p class="text-sm text-slate-400 text-center py-6">Bugün henüz satış yapılmadı.</p>`;
         return;
       }
 
-      list.innerHTML = state.sales.map(s => `
+      list.innerHTML = state.sales.map(s => {
+        const sp = calcSaleProfit(s);
+        return `
         <div class="py-3 flex items-center justify-between gap-2">
           <div>
             <div class="flex items-center flex-wrap gap-1.5">
               <span class="text-xs font-semibold text-slate-400">${s.time}</span>
               <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">${s.payment}</span>
               ${s.returnTotal > 0 ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-red-50 text-red-600">İade: -${formatTL(s.returnTotal)}</span>` : ""}
+              ${window.IS_ADMIN ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${sp >= 0 ? "bg-indigo-50 text-indigo-700" : "bg-red-50 text-red-700"}">Kâr: ${sp >= 0 ? "+" : ""}${formatTL(sp)}</span>` : ""}
             </div>
             <p class="text-sm font-extrabold text-slate-900 mt-0.5">${s.customer}</p>
             <p class="text-xs text-slate-500">${s.itemCount} ürün • Net: <strong class="text-slate-800">${formatTL(s.total)}</strong>${s.payment === "Parçalı" ? ` (Nakit: ${formatTL(s.cashPaid)}, Ver: ${formatTL(s.creditAmount)})` : ""}</p>
           </div>
           <button type="button" onclick="openSaleReceipt(${s.id})" class="px-3 py-2 rounded-xl bg-[#0f172a] text-white text-xs font-bold hover:bg-slate-800 shrink-0">Fişi Yazdır</button>
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
 
     function openSaleReceipt(id) {
@@ -1334,6 +1398,8 @@
           cihaz2: "",
           aktif: true
         });
+        window.IS_ADMIN = true;
+        if (typeof applyAdminUI === "function") applyAdminUI();
         return;
       }
 
@@ -1344,12 +1410,22 @@
         return;
       }
 
-      if (data.cihaz1 === cihazId || data.cihaz2 === cihazId) {
+      if (data.cihaz1 === cihazId) {
+        window.IS_ADMIN = true;
+        if (typeof applyAdminUI === "function") applyAdminUI();
+        return;
+      }
+
+      if (data.cihaz2 === cihazId) {
+        window.IS_ADMIN = false;
+        if (typeof applyAdminUI === "function") applyAdminUI();
         return;
       }
 
       if (!data.cihaz2) {
         await setDoc(ref, { ...data, cihaz2: cihazId }, { merge: true });
+        window.IS_ADMIN = false;
+        if (typeof applyAdminUI === "function") applyAdminUI();
         return;
       }
 
