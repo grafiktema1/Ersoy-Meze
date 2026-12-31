@@ -112,15 +112,19 @@
         <label for="customerInput" class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
           Müşteri / İşletme Seç veya Yaz
         </label>
-        <input
-          type="text"
-          id="customerInput"
-          list="customerDatalist"
-          oninput="updateSelectedCustomerPreview()"
-          placeholder="Örn: Esen Tekel / Yıldız Büfe"
-          class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition"
-        />
-        <datalist id="customerDatalist"></datalist>
+        <div class="relative">
+          <input
+            type="text"
+            id="customerInput"
+            autocomplete="off"
+            oninput="updateSelectedCustomerPreview(); renderCustomerDropdown();"
+            onfocus="renderCustomerDropdown();"
+            onblur="setTimeout(() => { const d = document.getElementById('customerDropdown'); if(d) d.classList.add('hidden'); }, 180);"
+            placeholder="Örn: Esen Tekel / Yıldız Büfe"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition"
+          />
+          <div id="customerDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 z-30 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+        </div>
 
         <div id="selectedCustInfo" class="hidden mt-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs">
           <span class="font-bold text-amber-800">Mevcut Bakiye (Eski):</span>
@@ -545,7 +549,7 @@
           : "nav-btn flex flex-col items-center justify-center gap-1 text-[11px] font-bold text-slate-500 border-t-2 border-transparent";
       });
 
-      if (tabName === "satis") { renderCustomerDatalist(); updateSelectedCustomerPreview(); renderReturnSelect(); renderCatalog(); renderCart(); }
+      if (tabName === "satis") { updateSelectedCustomerPreview(); renderReturnSelect(); renderCatalog(); renderCart(); }
       if (tabName === "musteriler") renderCustomers();
       if (tabName === "fis") {
         if (isViewingZReport) renderZReportReceipt();
@@ -557,9 +561,39 @@
     }
 
     // ==================== MÜŞTERİ / CARİ YÖNETİMİ ====================
-    function renderCustomerDatalist() {
-      const dl = document.getElementById("customerDatalist");
-      dl.innerHTML = state.customers.map(c => `<option value="${c.name}"></option>`).join("");
+    function renderCustomerDropdown() {
+      const dd = document.getElementById("customerDropdown");
+      const input = document.getElementById("customerInput");
+      if (!dd || !input) return;
+
+      const query = input.value.trim().toLowerCase();
+      const matches = state.customers.filter(c =>
+        !query || c.name.trim().toLowerCase().includes(query)
+      );
+
+      if (matches.length === 0) {
+        dd.classList.add("hidden");
+        return;
+      }
+
+      dd.innerHTML = matches.map(c => `
+        <button
+          type="button"
+          onmousedown="selectCustomerFromDropdown('${c.name.replace(/'/g, "\\'")}')"
+          class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 active:bg-slate-100 flex items-center justify-between gap-2 transition"
+        >
+          <span class="font-bold text-sm text-slate-900 truncate">${c.name}</span>
+          <span class="text-xs font-extrabold shrink-0 ${Number(c.balance) > 0 ? "text-red-600" : "text-emerald-600"}">${formatTL(c.balance)}</span>
+        </button>
+      `).join("");
+
+      dd.classList.remove("hidden");
+    }
+
+    function selectCustomerFromDropdown(name) {
+      document.getElementById("customerInput").value = name;
+      document.getElementById("customerDropdown").classList.add("hidden");
+      updateSelectedCustomerPreview();
     }
 
     function findCustomerByName(name) {
@@ -608,7 +642,6 @@
       document.getElementById("newCustName").value = "";
       document.getElementById("newCustPhone").value = "";
       document.getElementById("newCustBalance").value = "0";
-      renderCustomerDatalist();
       renderCustomers();
       showToast(`${name} müşterilere eklendi!`);
     }
@@ -719,7 +752,6 @@
         state.customers = state.customers.filter(x => x.id !== c.id);
         saveState();
         closeCustomerModal();
-        renderCustomerDatalist();
         renderCustomers();
         showToast("Müşteri silindi.");
       });
@@ -1341,7 +1373,6 @@
     }
 
     // Başlangıç
-    renderCustomerDatalist();
     renderReturnSelect();
     renderCatalog();
     renderCart();
