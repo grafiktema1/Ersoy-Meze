@@ -130,10 +130,23 @@
         <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-3.5 mb-1.5">
           Ödeme Türü
         </label>
-        <div class="grid grid-cols-3 gap-2" id="paymentGroup">
-          <button type="button" data-pay="Nakit" class="pay-btn py-2.5 rounded-xl text-sm font-bold border transition bg-[#0f172a] text-white border-[#0f172a]">Nakit</button>
-          <button type="button" data-pay="Kart" class="pay-btn py-2.5 rounded-xl text-sm font-bold border transition bg-white text-slate-800 border-slate-200 hover:bg-slate-50">Kart</button>
-          <button type="button" data-pay="Veresiye" class="pay-btn py-2.5 rounded-xl text-sm font-bold border transition bg-white text-slate-800 border-slate-200 hover:bg-slate-50">Veresiye</button>
+        <div class="grid grid-cols-4 gap-1.5" id="paymentGroup">
+          <button type="button" data-pay="Nakit" class="pay-btn py-2.5 rounded-xl text-xs font-bold border transition bg-[#0f172a] text-white border-[#0f172a]">Nakit</button>
+          <button type="button" data-pay="Kart" class="pay-btn py-2.5 rounded-xl text-xs font-bold border transition bg-white text-slate-800 border-slate-200 hover:bg-slate-50">Kart</button>
+          <button type="button" data-pay="Veresiye" class="pay-btn py-2.5 rounded-xl text-xs font-bold border transition bg-white text-slate-800 border-slate-200 hover:bg-slate-50">Veresiye</button>
+          <button type="button" data-pay="Parçalı" class="pay-btn py-2.5 rounded-xl text-xs font-bold border transition bg-white text-slate-800 border-slate-200 hover:bg-slate-50">Parçalı</button>
+        </div>
+
+        <!-- Parçalı Ödeme (Nakit + Veresiye) Kutusu -->
+        <div id="partialPaymentBox" class="hidden mt-3 p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="partialCashInput" class="text-xs font-bold text-indigo-900">Alınan Nakit (₺):</label>
+            <input type="number" id="partialCashInput" min="0" step="0.01" oninput="updatePartialPreview()" placeholder="0" class="w-32 text-right rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1 border-t border-indigo-200/60">
+            <span class="font-bold text-indigo-800">Veresiyeye Yazılacak:</span>
+            <span id="partialRemainingText" class="font-black text-red-600">0,00 ₺</span>
+          </div>
         </div>
       </div>
 
@@ -449,15 +462,35 @@
       closeConfirm();
     });
 
+    function getNetCartTotal() {
+      const sub = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const ret = returnsCart.reduce((s, r) => s + r.price * r.qty, 0);
+      return sub - ret;
+    }
+
+    function updatePartialPreview() {
+      const box = document.getElementById("partialPaymentBox");
+      if (selectedPayment !== "Parçalı") {
+        box.classList.add("hidden");
+        return;
+      }
+      box.classList.remove("hidden");
+      const net = getNetCartTotal();
+      const cash = Math.max(0, Number(document.getElementById("partialCashInput").value) || 0);
+      const rem = Math.max(0, net - cash);
+      document.getElementById("partialRemainingText").textContent = formatTL(rem);
+    }
+
     document.querySelectorAll(".pay-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         selectedPayment = btn.dataset.pay;
         document.querySelectorAll(".pay-btn").forEach(b => {
           const active = b.dataset.pay === selectedPayment;
           b.className = active
-            ? "pay-btn py-2.5 rounded-xl text-sm font-bold border transition bg-[#0f172a] text-white border-[#0f172a]"
-            : "pay-btn py-2.5 rounded-xl text-sm font-bold border transition bg-white text-slate-800 border-slate-200 hover:bg-slate-50";
+            ? "pay-btn py-2.5 rounded-xl text-xs font-bold border transition bg-[#0f172a] text-white border-[#0f172a]"
+            : "pay-btn py-2.5 rounded-xl text-xs font-bold border transition bg-white text-slate-800 border-slate-200 hover:bg-slate-50";
         });
+        updatePartialPreview();
       });
     });
 
@@ -580,9 +613,9 @@
         histEl.innerHTML = c.history.map(h => {
           const isPay = h.type === "payment";
           const isSale = h.type === "sale";
-          const badgeClass = isPay ? "bg-emerald-50 text-emerald-700" : (h.payment === "Veresiye" || h.type === "opening" ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-700");
+          const badgeClass = isPay ? "bg-emerald-50 text-emerald-700" : (h.payment === "Veresiye" || h.payment === "Parçalı" || h.type === "opening" ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-700");
           const label = isPay ? "Tahsilat" : (h.type === "opening" ? "Açılış" : h.payment);
-          const sign = isPay ? "-" : (isSale && h.payment !== "Veresiye" ? "" : "+");
+          const sign = isPay ? "-" : (isSale && h.payment !== "Veresiye" && h.payment !== "Parçalı" ? "" : "+");
           return `
             <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs">
               <div class="flex items-center justify-between mb-1">
@@ -752,6 +785,7 @@
     function clearCart() {
       cart = [];
       returnsCart = [];
+      document.getElementById("partialCashInput").value = "";
       renderCatalog();
       renderCart();
     }
@@ -812,6 +846,7 @@
         retRow.classList.add("hidden");
       }
       document.getElementById("grandTotalText").textContent = formatTL(netTotal);
+      updatePartialPreview();
     }
 
     function completeSale() {
@@ -827,7 +862,17 @@
       const total = subTotal - returnTotal;
       const itemCount = cart.reduce((s, i) => s + i.qty, 0);
 
-      // Sadece satılan ürünler stoktan düşer; iade/fire stoğa eklenmez!
+      let cashPaid = 0;
+      let creditAmount = 0;
+      if (selectedPayment === "Nakit") {
+        cashPaid = total;
+      } else if (selectedPayment === "Veresiye") {
+        creditAmount = total;
+      } else if (selectedPayment === "Parçalı") {
+        cashPaid = Math.max(0, Number(document.getElementById("partialCashInput").value) || 0);
+        creditAmount = Math.max(0, total - cashPaid);
+      }
+
       cart.forEach(ci => {
         const p = state.products.find(x => x.id === ci.id);
         if (p) p.stock = Math.max(0, p.stock - ci.qty);
@@ -841,26 +886,33 @@
       let newBalance = null;
 
       let cust = findCustomerByName(rawCustomer);
-      if (!cust && rawCustomer && selectedPayment === "Veresiye") {
+      if (!cust && rawCustomer && (selectedPayment === "Veresiye" || selectedPayment === "Parçalı")) {
         cust = { id: Date.now(), name: rawCustomer, phone: "", balance: 0, history: [] };
         state.customers.unshift(cust);
       }
 
       if (cust) {
         oldBalance = Number(cust.balance || 0);
-        newBalance = selectedPayment === "Veresiye" ? oldBalance + total : oldBalance;
+        if (selectedPayment === "Veresiye") {
+          newBalance = oldBalance + total;
+        } else if (selectedPayment === "Parçalı") {
+          newBalance = oldBalance + creditAmount;
+        } else {
+          newBalance = oldBalance;
+        }
         cust.balance = newBalance;
         if (!cust.history) cust.history = [];
         const parts = [];
         if (cart.length > 0) parts.push("Satış: " + cart.map(i => `${i.qty}x ${i.name}`).join(", "));
         if (returnsCart.length > 0) parts.push("İade/Fire: " + returnsCart.map(r => `${r.qty}x ${r.name}`).join(", "));
+        if (selectedPayment === "Parçalı") parts.push(`Nakit: ${formatTL(cashPaid)}, Veresiye: ${formatTL(creditAmount)}`);
         cust.history.unshift({
           type: "sale",
           payment: selectedPayment,
           date: dateStr,
           time: timeStr,
           note: parts.join(" | "),
-          amount: total,
+          amount: selectedPayment === "Parçalı" ? creditAmount : total,
           oldBalance,
           newBalance
         });
@@ -872,6 +924,8 @@
         time: timeStr,
         customer: customerName,
         payment: selectedPayment,
+        cashPaid,
+        creditAmount,
         items: cart.map(i => ({ ...i })),
         returns: returnsCart.map(r => ({ ...r })),
         subTotal,
@@ -889,6 +943,7 @@
       cart = [];
       returnsCart = [];
       document.getElementById("customerInput").value = "";
+      document.getElementById("partialCashInput").value = "";
       updateSelectedCustomerPreview();
       showToast("İşlem tamamlandı & kaydedildi!");
       switchTab("fis");
@@ -952,6 +1007,11 @@
         `).join("")}
       ` : "";
 
+      const partialBlock = s.payment === "Parçalı" ? `
+        <div class="flex justify-between text-[11px]"><span>Alınan Nakit:</span><span>${formatTL(s.cashPaid || 0)}</span></div>
+        <div class="flex justify-between font-bold text-[11px]"><span>Kalan Veresiye:</span><span>${formatTL(s.creditAmount || 0)}</span></div>
+      ` : "";
+
       const balanceBlock = (s.oldBalance !== null && s.oldBalance !== undefined) ? `
         <div class="border-t border-dashed border-slate-700 my-2"></div>
         <div class="flex justify-between text-[11px]"><span>Eski Bakiye:</span><span>${formatTL(s.oldBalance)}</span></div>
@@ -973,6 +1033,7 @@
         <div class="border-t border-dashed border-slate-700 my-2"></div>
         ${s.returnTotal > 0 ? `<div class="flex justify-between text-[11px]"><span>Ara Toplam:</span><span>${formatTL(s.subTotal)}</span></div><div class="flex justify-between text-[11px]"><span>İade/Fire:</span><span>-${formatTL(s.returnTotal)}</span></div>` : ""}
         <div class="flex justify-between font-extrabold text-sm"><span>GENEL TOPLAM</span><span>${formatTL(s.total)}</span></div>
+        ${partialBlock}
         ${balanceBlock}
         <div class="border-t border-dashed border-slate-700 my-2"></div>
         <div class="text-center font-semibold mt-2">${state.settings.footer}</div>
@@ -1051,9 +1112,19 @@
     function renderReport() {
       const total = state.sales.reduce((s, x) => s + x.total, 0);
       const totalReturns = state.sales.reduce((s, x) => s + Number(x.returnTotal || 0), 0);
-      const nakit = state.sales.filter(x => x.payment === "Nakit").reduce((s, x) => s + x.total, 0);
-      const kart = state.sales.filter(x => x.payment === "Kart").reduce((s, x) => s + x.total, 0);
-      const veresiye = state.sales.filter(x => x.payment === "Veresiye").reduce((s, x) => s + x.total, 0);
+
+      let nakit = 0;
+      let kart = 0;
+      let veresiye = 0;
+      state.sales.forEach(x => {
+        if (x.payment === "Nakit") nakit += x.total;
+        else if (x.payment === "Kart") kart += x.total;
+        else if (x.payment === "Veresiye") veresiye += x.total;
+        else if (x.payment === "Parçalı") {
+          nakit += Number(x.cashPaid || 0);
+          veresiye += Number(x.creditAmount || 0);
+        }
+      });
 
       document.getElementById("kpiTotal").textContent = formatTL(total);
       document.getElementById("kpiReturns").textContent = formatTL(totalReturns);
@@ -1071,13 +1142,13 @@
       list.innerHTML = state.sales.map(s => `
         <div class="py-3 flex items-center justify-between gap-2">
           <div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex items-center flex-wrap gap-1.5">
               <span class="text-xs font-semibold text-slate-400">${s.time}</span>
               <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">${s.payment}</span>
               ${s.returnTotal > 0 ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-red-50 text-red-600">İade: -${formatTL(s.returnTotal)}</span>` : ""}
             </div>
             <p class="text-sm font-extrabold text-slate-900 mt-0.5">${s.customer}</p>
-            <p class="text-xs text-slate-500">${s.itemCount} ürün • Net: <strong class="text-slate-800">${formatTL(s.total)}</strong></p>
+            <p class="text-xs text-slate-500">${s.itemCount} ürün • Net: <strong class="text-slate-800">${formatTL(s.total)}</strong>${s.payment === "Parçalı" ? ` (Nakit: ${formatTL(s.cashPaid)}, Ver: ${formatTL(s.creditAmount)})` : ""}</p>
           </div>
           <button type="button" onclick="openSaleReceipt(${s.id})" class="px-3 py-2 rounded-xl bg-[#0f172a] text-white text-xs font-bold hover:bg-slate-800 shrink-0">Fişi Yazdır</button>
         </div>
